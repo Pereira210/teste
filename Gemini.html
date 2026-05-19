@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TechStore Brasil | Dashboard Executivo Neon</title>
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-body: #050507;
+            --bg-card: #0d0d14;
+            --bg-card-hover: #12121d;
+            --accent-neon: #39ff14;
+            --accent-cyan: #00f2ff;
+            --accent-purple: #bc13fe;
+            --text-primary: #ffffff;
+            --text-secondary: #8e8e9c;
+            --border: rgba(57, 255, 20, 0.15);
+            --danger-neon: #ff3131;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        .neon-text {
+            color: var(--accent-neon);
+            text-shadow: 0 0 10px rgba(57, 255, 20, 0.5);
+        }
+
+        .glass-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card:hover {
+            border-color: var(--accent-neon);
+            transform: translateY(-4px);
+            background: var(--bg-card-hover);
+            box-shadow: 0 0 20px rgba(57, 255, 20, 0.15);
+        }
+
+        .kpi-trend-up { color: var(--accent-neon); font-size: 0.85rem; font-weight: 600; }
+        .kpi-trend-down { color: var(--danger-neon); font-size: 0.85rem; font-weight: 600; }
+
+        .btn-filter {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-filter:hover {
+            border-color: var(--accent-neon);
+            color: white;
+        }
+
+        .btn-filter.active {
+            background: var(--accent-neon);
+            color: #000;
+            font-weight: 700;
+            border-color: var(--accent-neon);
+            box-shadow: 0 0 15px rgba(57, 255, 20, 0.4);
+        }
+
+        .btn-clear {
+            border-color: rgba(255, 49, 49, 0.2);
+            color: var(--text-secondary);
+        }
+
+        .btn-clear:hover {
+            background: rgba(255, 49, 49, 0.1);
+            border-color: var(--danger-neon);
+            color: var(--danger-neon);
+            box-shadow: 0 0 10px rgba(255, 49, 49, 0.1);
+        }
+
+        /* Table Styles */
+        .custom-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        .custom-table th {
+            text-align: left;
+            padding: 12px 16px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-size: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .custom-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            font-size: 0.875rem;
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-body); }
+        ::-webkit-scrollbar-thumb { background: var(--accent-neon); border-radius: 10px; }
+        
+        .chart-container { position: relative; height: 280px; width: 100%; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade { animation: fadeIn 0.7s ease-out forwards; }
+
+        .monospaced { font-family: 'JetBrains Mono', monospace; }
+        
+        #category-badge {
+            display: none;
+            background: rgba(57, 255, 20, 0.1);
+            color: var(--accent-neon);
+            border: 1px solid var(--accent-neon);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-left: 10px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+
+    <!-- Header -->
+    <header class="max-w-7xl mx-auto mb-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+            <div class="flex items-center">
+                <h1 class="text-4xl font-extrabold tracking-tighter uppercase">TechStore <span class="neon-text">Brasil</span></h1>
+                <span id="category-badge">Filtro Ativo</span>
+            </div>
+            <p class="text-slate-500 mt-1 font-medium">Dashboard Interativo • Clique nas fatias do gráfico de Share para filtrar</p>
+        </div>
+        <div class="flex items-center gap-3 flex-wrap" id="filterGroup">
+            <button class="btn-filter" id="btn-6m" onclick="updateTimeFilter('6', this)">6 Meses</button>
+            <button class="btn-filter" id="btn-12m" onclick="updateTimeFilter('12', this)">12 Meses</button>
+            <button class="btn-filter active" id="btn-all" onclick="updateTimeFilter('all', this)">Máximo</button>
+            
+            <div class="h-8 w-px bg-white/10 mx-1 hidden md:block"></div>
+            
+            <button class="btn-filter btn-clear" onclick="clearFilters()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                Limpar Filtros
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto space-y-8">
+        
+        <!-- KPI Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+            <div class="glass-card p-6 animate-fade">
+                <p class="text-xs uppercase tracking-widest text-slate-500 font-bold">Receita Total</p>
+                <h3 class="text-2xl font-bold mt-2 monospaced" id="kpi-receita">R$ 0</h3>
+                <p class="mt-2 kpi-trend-up">▲ 12.4%</p>
+            </div>
+            <div class="glass-card p-6 animate-fade">
+                <p class="text-xs uppercase tracking-widest text-slate-500 font-bold">Lucro Líquido</p>
+                <h3 class="text-2xl font-bold mt-2 monospaced" id="kpi-lucro">R$ 0</h3>
+                <p class="mt-2 kpi-trend-up">▲ 8.1%</p>
+            </div>
+            <div class="glass-card p-6 animate-fade">
+                <p class="text-xs uppercase tracking-widest text-slate-500 font-bold">Margem</p>
+                <h3 class="text-2xl font-bold mt-2 monospaced" id="kpi-margem">0%</h3>
+                <p class="mt-2 kpi-trend-down">▼ 0.5%</p>
+            </div>
+            <div class="glass-card p-6 animate-fade">
+                <p class="text-xs uppercase tracking-widest text-slate-500 font-bold">Ticket Médio</p>
+                <h3 class="text-2xl font-bold mt-2 monospaced" id="kpi-ticket">R$ 0</h3>
+                <p class="mt-2 kpi-trend-up">▲ 4.2%</p>
+            </div>
+            <div class="glass-card p-6 animate-fade">
+                <p class="text-xs uppercase tracking-widest text-slate-500 font-bold">Vol. Pedidos</p>
+                <h3 class="text-2xl font-bold mt-2 monospaced" id="kpi-pedidos">0</h3>
+                <p class="mt-2 kpi-trend-up">▲ 15.0%</p>
+            </div>
+        </div>
+
+        <!-- Main Analytics -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="glass-card p-8 lg:col-span-2 animate-fade">
+                <h4 class="font-bold text-xl uppercase tracking-tight mb-6">Evolução Financeira</h4>
+                <div class="chart-container">
+                    <canvas id="chartEvolucao"></canvas>
+                </div>
+            </div>
+            <div class="glass-card p-8 animate-fade">
+                <h4 class="font-bold text-xl uppercase tracking-tight mb-2">Share Categoria</h4>
+                <p class="text-xs text-slate-500 mb-6 italic">Clique para filtrar os outros gráficos</p>
+                <div class="chart-container">
+                    <canvas id="chartCategoria"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Secondary Charts -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="glass-card p-6">
+                <h4 class="font-bold text-xs uppercase text-slate-400 mb-6 tracking-widest">Canais de Venda</h4>
+                <div class="chart-container h-[220px]">
+                    <canvas id="chartCanais"></canvas>
+                </div>
+            </div>
+            <div class="glass-card p-6">
+                <h4 class="font-bold text-xs uppercase text-slate-400 mb-6 tracking-widest">Regiões</h4>
+                <div class="chart-container h-[220px]">
+                    <canvas id="chartRegiao"></canvas>
+                </div>
+            </div>
+            <div class="glass-card p-6 lg:col-span-2">
+                <h4 class="font-bold text-xs uppercase text-slate-400 mb-6 tracking-widest">Top Vendedores</h4>
+                <div class="chart-container">
+                    <canvas id="chartVendedores"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Advanced Table -->
+        <div class="glass-card overflow-hidden animate-fade">
+            <div class="p-8 pb-4 flex justify-between items-center border-b border-white/5">
+                <h4 class="font-bold text-xl uppercase tracking-tight">Detalhamento por Período</h4>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>Competência</th>
+                            <th>Receita</th>
+                            <th>Custo</th>
+                            <th>Lucro</th>
+                            <th>Margem</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-summary-body" class="monospaced"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const fmtBRL = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+        const fmtNum = (v) => new Intl.NumberFormat('pt-BR').format(v);
+        
+        // Estado Global do Filtro
+        let globalFilter = {
+            time: 'all',
+            category: null
+        };
+
+        // Dados mestre simulando estrutura relacional
+        const masterData = {
+            monthly: [
+                { mes: "Nov 24", rec: 6540200, luc: 1570100, margem: 24.0, cat: "Smartphones" },
+                { mes: "Dez 24", rec: 9850400, luc: 2462600, margem: 25.0, cat: "Smartphones" },
+                { mes: "Jan 25", rec: 7210300, luc: 1730400, margem: 24.0, cat: "Notebooks" },
+                { mes: "Fev 25", rec: 6890100, luc: 1653600, margem: 24.0, cat: "Notebooks" },
+                { mes: "Mar 25", rec: 7420500, luc: 1855125, margem: 25.0, cat: "Periféricos" },
+                { mes: "Abr 25", rec: 7100200, luc: 1704048, margem: 24.0, cat: "Periféricos" },
+                { mes: "Mai 25", rec: 7650300, luc: 1912575, margem: 25.0, cat: "Tablets" },
+                { mes: "Jun 25", rec: 7300100, luc: 1752024, margem: 24.0, cat: "Tablets" },
+                { mes: "Jul 25", rec: 7890400, luc: 1893696, margem: 24.0, cat: "Acessórios" },
+                { mes: "Ago 25", rec: 7450200, luc: 1788048, margem: 24.0, cat: "Acessórios" },
+                { mes: "Set 25", rec: 8120600, luc: 2030150, margem: 25.0, cat: "Monitores" },
+                { mes: "Out 25", rec: 7950300, luc: 1987575, margem: 25.0, cat: "Monitores" },
+                { mes: "Nov 25", rec: 9200800, luc: 2300200, margem: 25.0, cat: "Smartphones" },
+                { mes: "Dez 25", rec: 12450100, luc: 3112525, margem: 25.0, cat: "Smartphones" },
+                { mes: "Jan 26", rec: 7800400, luc: 1872096, margem: 24.0, cat: "Notebooks" },
+                { mes: "Fev 26", rec: 7150200, luc: 1716048, margem: 24.0, cat: "Notebooks" },
+                { mes: "Mar 26", rec: 7550300, luc: 1887575, margem: 25.0, cat: "Periféricos" },
+                { mes: "Abr 26", rec: 5860922, luc: 1406621, margem: 24.0, cat: "Smartphones" }
+            ],
+            // Dados por categoria para drill-down
+            drilldown: {
+                "Smartphones": { canais: [12, 15, 8, 10, 5], regioes: [40, 20, 15, 10, 5], vendedores: [5, 4.5, 3, 2, 1.5] },
+                "Notebooks": { canais: [8, 18, 12, 5, 3], regioes: [30, 30, 10, 15, 5], vendedores: [3, 5, 2.5, 1, 2] },
+                "Periféricos": { canais: [5, 5, 15, 20, 10], regioes: [15, 10, 25, 25, 15], vendedores: [1, 2, 4, 3, 3] },
+                "Tablets": { canais: [10, 10, 5, 5, 2], regioes: [20, 15, 20, 10, 5], vendedores: [2, 1, 3, 2.5, 2.5] },
+                "Acessórios": { canais: [3, 2, 8, 15, 12], regioes: [10, 10, 20, 20, 10], vendedores: [1, 1, 1, 2, 5] },
+                "Monitores": { canais: [5, 5, 5, 10, 5], regioes: [10, 10, 10, 5, 5], vendedores: [2, 2, 2, 2, 2] }
+            },
+            defaults: {
+                canais: [35, 42, 25, 22, 11],
+                regioes: [62, 28, 22, 14, 10],
+                vendedores: [12.4, 11.8, 10.5, 9.4, 8.9]
+            }
+        };
+
+        let charts = {};
+
+        function initDashboard() {
+            document.getElementById('currentDate').innerText = new Date().toLocaleString('pt-BR');
+            Chart.defaults.color = '#8e8e9c';
+            Chart.defaults.font.family = "'JetBrains Mono', monospace";
+
+            // Evolução
+            charts.evolucao = new Chart(document.getElementById('chartEvolucao'), {
+                type: 'line',
+                data: {
+                    labels: masterData.monthly.map(m => m.mes),
+                    datasets: [
+                        { label: 'RECEITA', data: masterData.monthly.map(m => m.rec), borderColor: '#39ff14', backgroundColor: 'rgba(57, 255, 20, 0.05)', fill: true, tension: 0.3, borderWidth: 3, pointRadius: 0 },
+                        { label: 'LUCRO', data: masterData.monthly.map(m => m.luc), borderColor: '#00f2ff', borderDash: [5, 2], tension: 0.3, borderWidth: 2, pointRadius: 0 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { callback: v => 'R$ ' + (v/1000000).toFixed(1) + 'M' } } } }
+            });
+
+            // Categoria (O Filtro Mestre)
+            charts.categoria = new Chart(document.getElementById('chartCategoria'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Smartphones', 'Notebooks', 'Periféricos', 'Tablets', 'Acessórios', 'Monitores'],
+                    datasets: [{ data: [42, 38, 18, 15, 12, 10], backgroundColor: ['#39ff14', '#00f2ff', '#bc13fe', '#ff3131', '#f59e0b', '#8e8e9c'], borderWidth: 2, borderColor: '#0d0d14' }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    cutout: '75%',
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, font: { size: 9 } } } },
+                    onClick: (evt, elements) => {
+                        if (elements.length > 0) {
+                            const index = elements[0].index;
+                            const category = charts.categoria.data.labels[index];
+                            applyCategoryFilter(category);
+                        }
+                    }
+                }
+            });
+
+            // Canais
+            charts.canais = new Chart(document.getElementById('chartCanais'), {
+                type: 'bar',
+                data: { labels: ['Física', 'Site', 'Amazon', 'ML', 'Magalu'], datasets: [{ data: masterData.defaults.canais, backgroundColor: '#39ff14', borderRadius: 4 }] },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // Regiões
+            charts.regiao = new Chart(document.getElementById('chartRegiao'), {
+                type: 'bar',
+                data: { labels: ['SE', 'S', 'NE', 'CO', 'N'], datasets: [{ data: masterData.defaults.regioes, backgroundColor: '#bc13fe', borderRadius: 4 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // Vendedores
+            charts.vendedores = new Chart(document.getElementById('chartVendedores'), {
+                type: 'bar',
+                data: { labels: ['Lucas B.', 'Diego S.', 'Isabela M.', 'Felipe A.', 'Bruno C.'], datasets: [{ data: masterData.defaults.vendedores, backgroundColor: '#00f2ff', borderRadius: 4 }] },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            refreshDashboard();
+        }
+
+        function applyCategoryFilter(category) {
+            globalFilter.category = category;
+            const badge = document.getElementById('category-badge');
+            badge.innerText = category;
+            badge.style.display = 'inline-block';
+            refreshDashboard();
+        }
+
+        function updateTimeFilter(time, btn) {
+            globalFilter.time = time;
+            document.querySelectorAll('.btn-filter').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            refreshDashboard();
+        }
+
+        function clearFilters() {
+            globalFilter.category = null;
+            globalFilter.time = 'all';
+            document.getElementById('category-badge').style.display = 'none';
+            document.querySelectorAll('.btn-filter').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-all').classList.add('active');
+            refreshDashboard();
+        }
+
+        function refreshDashboard() {
+            let data = [...masterData.monthly];
+
+            // 1. Filtro de Tempo
+            if (globalFilter.time === '6') data = data.slice(-6);
+            if (globalFilter.time === '12') data = data.slice(-12);
+
+            // 2. Filtro de Categoria
+            if (globalFilter.category) {
+                data = data.filter(m => m.cat === globalFilter.category);
+                
+                // Atualizar Gráficos Secundários baseado no Drilldown
+                const ds = masterData.drilldown[globalFilter.category];
+                charts.canais.data.datasets[0].data = ds.canais;
+                charts.regiao.data.datasets[0].data = ds.regioes;
+                charts.vendedores.data.datasets[0].data = ds.vendedores;
+            } else {
+                // Resetar Gráficos Secundários para o padrão
+                charts.canais.data.datasets[0].data = masterData.defaults.canais;
+                charts.regiao.data.datasets[0].data = masterData.defaults.regioes;
+                charts.vendedores.data.datasets[0].data = masterData.defaults.vendedores;
+            }
+
+            // 3. Atualizar KPIs Baseado nos dados filtrados
+            const totalRec = data.reduce((a, b) => a + b.rec, 0);
+            const totalLuc = data.reduce((a, b) => a + b.luc, 0);
+            const avgMargem = data.reduce((a, b) => a + b.margem, 0) / data.length;
+
+            document.getElementById('kpi-receita').innerText = fmtBRL(totalRec);
+            document.getElementById('kpi-lucro').innerText = fmtBRL(totalLuc);
+            document.getElementById('kpi-margem').innerText = (avgMargem || 0).toFixed(1) + "%";
+            document.getElementById('kpi-ticket').innerText = fmtBRL(totalRec / 1200); // Dummy divisor
+            document.getElementById('kpi-pedidos').innerText = fmtNum(data.length * 150);
+
+            // 4. Atualizar Evolução e Tabela
+            charts.evolucao.data.labels = data.map(m => m.mes);
+            charts.evolucao.data.datasets[0].data = data.map(m => m.rec);
+            charts.evolucao.data.datasets[1].data = data.map(m => m.luc);
+
+            charts.evolucao.update();
+            charts.canais.update();
+            charts.regiao.update();
+            charts.vendedores.update();
+            
+            renderTable(data);
+        }
+
+        function renderTable(data) {
+            const body = document.getElementById('table-summary-body');
+            body.innerHTML = '';
+            [...data].reverse().slice(0, 10).forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="font-bold text-slate-300">${row.mes}</td>
+                    <td>${fmtBRL(row.rec)}</td>
+                    <td class="text-slate-600">${fmtBRL(row.rec - row.luc)}</td>
+                    <td class="text-[#39ff14] font-bold">${fmtBRL(row.luc)}</td>
+                    <td>${row.margem.toFixed(1)}%</td>
+                    <td><span class="text-[9px] px-2 py-0.5 rounded border border-emerald-500/30 text-emerald-400">AUDITADO</span></td>
+                `;
+                body.appendChild(tr);
+            });
+        }
+
+        window.onload = initDashboard;
+    </script>
+</body>
+</html>
